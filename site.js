@@ -1,5 +1,5 @@
-import {btn,icon} from './icons.js?v=9af51ce91b'
-import {recipes,blend,hex,readRecord} from './engine.js?v=9af51ce91b'
+import {btn,icon} from './icons.js?v=04d08ec56b'
+import {recipes,blend,hex,readRecord} from './engine.js?v=04d08ec56b'
 const $=id=>document.getElementById(id)
 const dlg=/** @type {HTMLDialogElement} */ ($('dialog'))
 const root='https://colormatching.games/'

@@ -1,8 +1,8 @@
-import {listFor,saveTab,restoreTab} from './resume.js?v=9af51ce91b'
-import {themes, initial, paints, recipes, dateKey, average, levels, modes, blend, hsl, hex, score, mixStep, direction, readRecord, record} from './engine.js?v=9af51ce91b'
-import {icon, btn} from './icons.js?v=9af51ce91b'
-import {picture, dollop} from './art.js?v=9af51ce91b'
-import {share, show, track, tone} from './site.js?v=9af51ce91b'
+import {listFor,saveTab,restoreTab} from './resume.js?v=04d08ec56b'
+import {themes, initial, paints, recipes, dateKey, average, levels, modes, blend, hsl, hex, score, mixStep, direction, readRecord, record} from './engine.js?v=04d08ec56b'
+import {icon, btn} from './icons.js?v=04d08ec56b'
+import {picture, dollop} from './art.js?v=04d08ec56b'
+import {share, show, track, tone} from './site.js?v=04d08ec56b'
 
 const $=id=>document.getElementById(id)
 const button=id=>/** @type {HTMLButtonElement} */ ($(id))

@@ -1,5 +1,9 @@
 {
-  "name": "colormatching-games",
+  "name": "colormatching",
   "compatibility_date": "2026-01-15",
-  "assets": { "directory": ".", "html_handling": "force-trailing-slash", "not_found_handling": "404-page" }
+  "assets": {
+    "directory": ".",
+    "html_handling": "force-trailing-slash",
+    "not_found_handling": "404-page"
+  }
 }

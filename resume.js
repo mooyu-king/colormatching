@@ -1,4 +1,4 @@
-import {pick,recipes,levels,themes,modes,memorySet,dateKey,initial} from './engine.js?v=9af51ce91b'
+import {pick,recipes,levels,themes,modes,memorySet,dateKey,initial} from './engine.js?v=04d08ec56b'
 
 // 只保存本标签页当前一局。重新生成目标、名称和图形，不从存档读取 HTML。
 const key='pip-round-v2'
