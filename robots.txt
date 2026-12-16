@@ -1,0 +1,3 @@
+User-agent: *
+Allow: /
+Sitemap: https://colormatching.games/sitemap.xml
