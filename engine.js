@@ -86,15 +86,56 @@ export function direction(values,t){
  }
  return 'Check your match.'
 }
-export function pick(mode,tier,seed,fixed=-1){
+// Existing saves use null to replay their original random draw exactly.
+const targetOf=r=>({...r,target:blend(r.drops)})
+export function validHand(ids,level){
+ return Array.isArray(ids)&&ids.length===5&&new Set(ids).size===5&&ids.every((id,i)=>
+  Number.isInteger(id)&&recipes[id]&&(recipes[id].tier===level||level===0&&i>=3&&id>=10&&id<16))
+}
+export function sharedHand(key){
+ const match=/^mix-([012])-([0-9]{1,2}(?:-[0-9]{1,2}){4})(?:-s([01]))?$/.exec(key)
+ if(!match)return
+ const level=Number(match[1]),ids=match[2].split('-').map(Number)
+ return validHand(ids,level)?{level,ids,scene:match[3]===undefined?ids[0]%2:Number(match[3])}:undefined
+}
+export const handTargets=ids=>ids.map(id=>targetOf(recipes[id]))
+function mixHand(level,fixed,avoid,roll){
+ const ids=fixed<0?[]:[fixed]
+ const take=(pool,n)=>{
+   while(n--){
+    const available=pool.filter(r=>!ids.includes(r.id))
+    const fresh=available.filter(r=>!avoid.includes(r.id))
+    const choices=fresh.length?fresh:available
+    ids.push(choices[roll(choices.length)].id)
+   }
+ }
+ const tier=recipes.filter(r=>r.tier===level)
+ if(!level){
+   take(tier,3-ids.length)
+   take(recipes.slice(10,16),2)
+ }else{
+   take(tier,5-ids.length)
+ }
+ // Keep the explicitly chosen practice card first. Ramp up the other recipes.
+ const offset=fixed<0?0:1
+ return handTargets(ids.slice(0,offset).concat(ids.slice(offset).sort((a,b)=>recipes[a].drops.length-recipes[b].drops.length)))
+}
+export function pick(mode,tier,seed,fixed=-1,avoid=[]){
   let x=2166136261
   for(const c of String(seed))x=Math.imul(x^c.charCodeAt(0),16777619)
   const roll=n=>{x=(Math.imul(x,1664525)+1013904223)>>>0;return Math.floor(x/4294967296*n)}
-  const pool=recipes.filter(r=>r.tier===tier)
+  if(mode==='mix'&&avoid!==null)return mixHand(tier,fixed,avoid,roll)
+ const pool=recipes.filter(r=>r.tier===tier)
   const list=[]
   for(let round=0;round<5;round++){
     if(mode==='mix'||mode==='daily'){
-      const item=mode==='daily'?recipes[10*Math.floor(round/2)+roll(5)+5*(round%2)]:pool.splice(round===0&&fixed>=0?pool.findIndex(r=>r.id===fixed):roll(pool.length),1)[0]
+      // Keep the launch day's puzzle intact. The fifth slot cycles through all
+      // ten expert colors once per ten UTC days, independently of local progress.
+      const day=Date.parse(String(seed)+'T00:00:00Z')
+      const dailyId=mode!=='daily'?0:round===4&&day>=Date.UTC(2026,11,17)
+        ?20+(7*Math.floor(day/86400000)+3)%10
+        :10*Math.floor(round/2)+roll(5)+5*(round%2)
+      const item=mode==='daily'?recipes[dailyId]:pool.splice(round===0&&fixed>=0?pool.findIndex(r=>r.id===fixed):roll(pool.length),1)[0]
       list.push({...item,target:blend(item.drops)})
     }else{
       let values,target

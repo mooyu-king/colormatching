@@ -1,5 +1,6 @@
-import {btn,icon} from './icons.js?v=04d08ec56b'
-import {recipes,blend,hex,readRecord} from './engine.js?v=04d08ec56b'
+import {enableGallery} from './gallery.js?v=78016d6ce5'
+import {btn,icon} from './icons.js?v=78016d6ce5'
+import {recipes,blend,hex,readRecord} from './engine.js?v=78016d6ce5'
 const $=id=>document.getElementById(id)
 const dlg=/** @type {HTMLDialogElement} */ ($('dialog'))
 const root='https://colormatching.games/'
@@ -13,10 +14,16 @@ export function show(title,html){
  $('dialog-body').innerHTML=html
  if(!dlg.open)dlg.showModal()
 }
-function tell(msg){
- $('notice').textContent=msg
+let dismissNotice
+export function tell(msg){
  clearTimeout(toastId)
- toastId=setTimeout(()=>$('notice').textContent='',3000)
+ dismissNotice?.()
+ // 保留说明行的占位，让反馈不遮住按钮，也不挤走下一步操作。
+ const line=document.querySelector('#studio [data-feedback]')
+ const notice=line?.querySelector('[role=status]')||$('notice')
+ notice.textContent=msg
+ dismissNotice=()=>{notice.textContent='';dismissNotice=undefined}
+ toastId=setTimeout(dismissNotice,3000)
 }
 function volume(){
  const title=sound?'Mute sound':'Enable sound'
@@ -99,6 +106,7 @@ if(installed){
 }
 if('serviceWorker' in navigator)navigator.serviceWorker.register('/sw.js').catch(()=>track('PWA Service Worker Error'))
 if($('library')){
+ enableGallery(show,track)
  const refresh=()=>{
   let count=0
   for(const r of recipes){

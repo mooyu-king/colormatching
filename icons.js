@@ -1,4 +1,8 @@
 const paths={
+ art:'M3 4h18v16H3ZM3 16l5-6 5 5 3-3 5 5M15 8h.1',
+ heart:'M12 21 4 13C-2 6 7 0 12 7c5-7 14-1 8 6Z',
+ save:'M12 3v12m-5-4 5 5 5-5M4 16v4h16v-4',
+ compare:'M12 2v20M9 4H4v16h5m6-16h5v16h-5',
  plus:'M5 12h14M12 5v14',
  minus:'M5 12h14',
  face:'M22 12a10 10 0 1 1-20 0 10 10 0 1 1 20 0ZM8 9h.1M16 9h.1M8 15q4 4 8 0',

@@ -1,8 +1,13 @@
-import {listFor,saveTab,restoreTab} from './resume.js?v=04d08ec56b'
-import {themes, initial, paints, recipes, dateKey, average, levels, modes, blend, hsl, hex, score, mixStep, direction, readRecord, record} from './engine.js?v=04d08ec56b'
-import {icon, btn} from './icons.js?v=04d08ec56b'
-import {picture, dollop} from './art.js?v=04d08ec56b'
-import {share, show, track, tone} from './site.js?v=04d08ec56b'
+import {advancesGame,stepGuard} from './interaction.js?v=78016d6ce5'
+import {artwork,scenes,exportArt} from './postcard.js?v=78016d6ce5'
+import {pinned,collect,previous,remember,measurePlay,dayHistory} from './collection.js?v=78016d6ce5'
+import {painted,preview,bookmark,recap} from './finish.js?v=78016d6ce5'
+import {pick,sharedHand,handTargets} from './engine.js?v=78016d6ce5'
+import {listFor,saveTab,restoreTab} from './resume.js?v=78016d6ce5'
+import {themes, initial, paints, recipes, dateKey, average, levels, modes, blend, hsl, hex, score, mixStep, direction, readRecord, record} from './engine.js?v=78016d6ce5'
+import {icon, btn} from './icons.js?v=78016d6ce5'
+import {picture, dollop} from './art.js?v=78016d6ce5'
+import {share, show, track, tone, tell} from './site.js?v=78016d6ce5'
 
 const $=id=>document.getElementById(id)
 const button=id=>/** @type {HTMLButtonElement} */ ($(id))
@@ -16,8 +21,10 @@ function interruptStudy(){
  s.phase='ready'
  render()
 }
+$('install').addEventListener('click',interruptStudy,true)
 document.addEventListener('visibilitychange',()=>{
  if(document.hidden)interruptStudy()
+ else if(s&&daily()&&s.day!==dateKey())create()
 })
 window.addEventListener('pagehide',()=>{
  clearInterval(timer)
@@ -29,9 +36,12 @@ window.addEventListener('pageshow',event=>{
 })
 const artist=board.querySelector('.artist')
 const pip=$('pip')
+const landscape=matchMedia('(orientation:landscape) and (max-height:500px)')
 function focusGame(){
- const landscape=matchMedia('(orientation:landscape) and (max-height:500px)').matches
- window.scrollTo({top:landscape?board.getBoundingClientRect().top+scrollY-3:0,behavior:'instant'})
+ const rect=board.getBoundingClientRect()
+ const top=rect.top+scrollY-3
+ const end=s.phase==='end'?Math.max(0,Math.min(top,rect.bottom+scrollY+8-innerHeight)):0
+ window.scrollTo({top:landscape.matches?top:end,behavior:'instant'})
 }
 const mixing=()=>mode==='mix'||mode==='daily'
 const daily=()=>mode==='daily'
@@ -42,11 +52,19 @@ const result=()=>s.phase==='result'
 const scoreKey=()=>daily()?'day-'+s.day:mode+'-'+s.level+(memory()?'-'+topic:'')
 const clock=()=>[6,4,2][s.level]
 
-function create(level=0,fixed=-1){
+function create(level=0,fixed=-1,deal=null,sharedScene=0){
+ const oldScene=s?.scene
+ if(mode==='mix'&&location.hash.startsWith('#mix-')&&!deal)history.replaceState(null,'','#mix')
+ if(mode==='mix'&&location.hash.startsWith('#shade-')&&fixed===-1)history.replaceState(null,'','#mix')
  const day=dateKey()
  const seed=daily()?day:Math.random().toString()
- if(!daily()&&fixed===-1&&mode==='mix'&&level===0&&readRecord('introduced')===null)fixed=0
- s={day,level,seed,fixed,scores:[],index:0,list:listFor(mode,{level,seed,fixed},topic)}
+ if(!deal&&!daily()&&fixed===-1&&mode==='mix'&&level===0&&!s?.checked&&readRecord('introduced')===null)fixed=0
+ const list=deal?handTargets(deal):mode==='mix'?pick('mix',level,seed,fixed,s?.ids??previous(level)):listFor(mode,{level,seed,fixed},topic)
+ const ids=mode==='mix'?list.map(t=>t.id):undefined
+ const scene=daily()?Math.floor(Date.parse(day)/86400000)%2:deal?sharedScene:oldScene===0?1:0
+ s={day,level,seed,fixed,scores:[],strokes:[],independent:[],index:0,list,ids,scene,
+   challenge:!!deal,practice:daily()&&readRecord('day-'+day)!==null}
+ if(mode==='mix'&&!deal)remember(level,list)
  games.set(mode,s)
  startRound()
 }
@@ -55,6 +73,7 @@ function startRound(){
  s.values=mixing()?[]:initial(item(),s.level)
  s.phase=memory()?'ready':'playing'
  s.retried=false
+ s.used=false
  s.hint=''
  s.prior=null
  s.edited=false
@@ -73,7 +92,15 @@ function change(key){
 function route(){
  const key=location.hash.slice(1)
  const match=/^shade-(\d{1,2})$/.exec(key)
- if(match&&recipes[Number(match[1])]){
+ const hand=sharedHand(key)
+ if(hand){
+   clearInterval(timer)
+   if(s?.phase==='study')s.phase='ready'
+   mode='mix'
+   const resume=games.get(mode)
+   if(resume?.challenge&&resume.scene===hand.scene&&String(resume.ids)===String(hand.ids))change(mode)
+   else create(hand.level,-1,hand.ids,hand.scene)
+ }else if(match&&recipes[Number(match[1])]){
    const id=Number(match[1])
    clearInterval(timer)
    if(s?.phase==='study')s.phase='ready'
@@ -84,7 +111,7 @@ function route(){
  }else if(modes.includes(key))change(key)
  else if(!s)change(priorTab?.active??'mix')
  else if(!key)change('mix')
- if(match||modes.includes(key))focusGame()
+ if(match||hand||modes.includes(key)||(!key&&landscape.matches&&!scrollY))focusGame()
 }
 function mark(name,on){
  $(name).hidden=!on
@@ -95,6 +122,20 @@ function face(emotion,text){
 }
 function advice(){
  return mixing()?mixStep(s.drops,item().drops).msg:direction(s.values,item())
+}
+function hint(){
+ s.used=true
+ const exact=advice()
+ const step=mixing()?mixStep(s.drops,item().drops):null
+ if(!s.hint&&step?.action==='add'&&s.drops.length&&item().id!==0){
+   const guide=['Try a rosy, warm tone.','Go warmer and sunnier.','Try a cooler blue tone.','Try a greener tone.','Lighten the mix.','Make the shade deeper.']
+   s.hint=guide[step.i]
+   const b=button('hint')
+   b.querySelector('span').textContent='Show step'
+   b.setAttribute('aria-label','Show step')
+   b.title='Show step'
+ }else s.hint=exact
+ bubble()
 }
 function bubble(){
  const t=item()
@@ -110,9 +151,11 @@ function bubble(){
  else if(!mixing())face('smile','Slide to match my sample.')
  else if(!s.drops.length)face('smile','Pick a paint to start!')
  else if(s.retried&&!s.edited)face('think',advice())
+ else if(s.edited&&!daily()&&mixing()&&s.level===0&&score(current(),t.target)===100)face('happy','You’ve got it! Check now.')
  else if(s.edited&&!daily()&&s.level===0&&score(current(),t.target)>=95)face('happy','That looks really close!')
- else if(s.edited)face('smile',s.drops.length>=12?'Full palette! Undo or check.':'Looking good. Ready to check?')
- else face('smile',daily()?'Five shades. One try each!':t.id===0?'Try adding yellow to rose!':'Mix paints to match my color!')
+ else if(s.edited&&!daily()&&mixing()&&s.drops.length>1&&score(current(),t.target)>score(blend(s.drops.slice(0,-1)),t.target))face('smile','Getting closer! Keep going.')
+ else if(s.edited)face('smile',s.drops.length>=12?'Full palette! Undo or check.':'Ready to check your mix?')
+ else face('smile',daily()?(s.practice?'Practice · First score stays.':'Five shades. One try each!'):t.id===0?'Try adding yellow to rose!':s.challenge?'Match your friend’s palette!':s.index===0&&readRecord('introduced')?'Welcome back, painter!':'Let’s paint the '+scenes[s.scene].parts[s.index].toLowerCase()+'!')
 }
 function update(){
  const t=item()
@@ -125,11 +168,16 @@ function update(){
 
  $('sample').style.backgroundColor=preview?'#f4f3fa':hex(current())
  if(!mixing())$('sample').innerHTML=preview?picture(topic,t.index,hex(current())):''
- else if(result()||!s.edited||$('sample').querySelector('.portrait'))$('sample').replaceChildren()
+ else $('sample').replaceChildren()
  $('goal-name').textContent=hidden?'Hidden':result()?hex(t.target):mixing()||art?t.name:'Target'
  $('sample-name').textContent=result()?hex(current()):mixing()?'Your mix':'Your color'
  $('score').textContent=result()?s.value+'%':''
  if(mixing()&&!result()){
+  if(!s.hint&&$('hint')){
+   button('hint').querySelector('span').textContent='Get a hint'
+   button('hint').setAttribute('aria-label','Get a hint')
+   button('hint').title='Get a hint'
+  }
   $('drops').textContent=s.drops.length+' / 12 drops'
   button('undo').disabled=!s.drops.length
   button('reset').disabled=!s.drops.length
@@ -137,7 +185,7 @@ function update(){
   document.querySelectorAll('button[data-paint]').forEach((el,i)=>{
     const count=s.drops.filter(n=>n===i).length
     el.toggleAttribute('disabled',s.drops.length>=12)
-    el.setAttribute('aria-label',paints[i][0]+', '+count+' drops')
+    el.setAttribute('aria-label',paints[i][0]+', '+count+(count===1?' drop':' drops'))
     el.querySelector('b').textContent=count||''
   })
  }
@@ -177,11 +225,13 @@ function tools(){
  if(s.phase==='ready'||s.phase==='study')return `<div class="ready"><strong>${clock()} seconds to remember</strong><span>After the color disappears, rebuild it with the sliders.</span>${s.phase==='ready'?btn('begin','play','Show color','primary',true):btn('hide','memory','Hide now','primary',true)}</div>`
  if(result()){
   const gained=s.prior===null?'':(s.value>=s.prior?' +':' ')+(s.value-s.prior)+' pts'
+  const pin=mixing()?bookmark('colors',{drops:[...s.drops].sort()}):''
   const caption=s.value===100?'Exact match':s.value>=90?'Beautiful match':s.value>=70?'Nearly there':'A good start'
   const trace=mixing()?paints.map(([name],i)=>{const count=s.drops.filter(d=>d===i).length;return count?name+' × '+count:''}).filter(Boolean).join(' · '):s.values.map((v,i)=>['H','S','L'][i]+v).join(' · ')
   const comparison=mixing()?trace:'Yours · '+trace+'<br>Target · '+item().values.map((v,i)=>['H','S','L'][i]+v).join(' · ')
-  return `<div class="result-text"><strong>${caption}${gained}</strong><span>${comparison}</span><small>${s.retried?'Best attempt counts. ':''}${mixing()&&s.value>=90?(s.saved?'Saved in your Color Book':'Storage unavailable'):daily()?'First attempt counts.':!mixing()?'H = hue, S = saturation, L = lightness.':'Compare the two swatches.'}</small></div>
-  <div class="actions">${!daily()&&s.value<100?btn('retry','undo',memory()?'Look again':'Refine','secondary',true):''}${btn('next','arrow',s.index===4?'Results':'Next round','primary',true)}</div>`
+  const progress=mixing()?`<button id="art-progress" aria-label="See painting so far">${artwork(s.scene,painted(s).colors,'small',s.index)}<span>${s.strokes.filter(Boolean).length} / 5 painted</span></button>`:''
+  return `${progress}<div class="result-text">${pin}<strong>${caption}${gained}</strong><span>${comparison}</span><small data-feedback><span>${s.retried?'Best attempt counts. ':''}${mixing()&&s.value>=90?(s.saved?'Saved in your Color Book':'Storage unavailable'):daily()?'First attempt counts.':!mixing()?'H = hue, S = saturation, L = lightness.':'Compare the two swatches.'}</span><span role="status"></span></small></div>
+  <div class="actions">${!daily()&&s.value<100?btn('retry','undo',memory()?'Look again':'Refine','secondary',true):''}${btn('next','arrow',s.touchup?'Back to art':s.index===4?'Results':'Next round','primary',true)}</div>`
  }
  const adjust=mixing()?`<div class="paints">${paints.map(([name,c],i)=>`<button type="button" data-paint="${i}" title="Add ${name}">${dollop(i,c)}<b></b><span>${name}</span></button>`).join('')}</div>`:
  `<div id="sliders">${['Hue','Saturation','Lightness'].slice(0,s.level+1).map((name,i)=>`<div class="axis"><label for="axis${i}">${name}<span id="n${i}"></span></label><button type="button" data-step="-1" data-for="${i}" aria-label="Decrease ${name}">${icon('minus')}</button><input id="axis${i}" type="range" min="0" max="${i===0?359:100}" value="${s.values[i]}" data-axis="${i}" aria-label="${name}"><button type="button" data-step="1" data-for="${i}" aria-label="Increase ${name}">${icon('plus')}</button></div>`).join('')}</div>`
@@ -191,6 +241,7 @@ function tools(){
  ${adjust}</div><div class="submit-box">${btn('submit','check','Check match','primary',true)}${!daily()&&!memory()?btn('hint','hint','Get a hint','subtle',true):''}</div>`
 }
 function render(){
+ const fromAction=document.activeElement?.closest('#work button,#finish button')
  clearInterval(timer)
  board.dataset.mode=mode
  board.dataset.phase=s.phase
@@ -198,8 +249,16 @@ function render(){
    if(a instanceof HTMLAnchorElement&&a.hash==='#'+mode)a.setAttribute('aria-current','page')
    else a.removeAttribute('aria-current')
  })
- $('round').textContent='Round '+(s.index+1)+' / 5'
- $('pips').innerHTML=s.list.map((_,i)=>`<i class="${i===s.index?'now':i<s.index?'done':''}"></i>`).join('')
+ $('round').textContent=s.phase==='end'?(s.practice?'Practice':mixing()?'5 / 5 painted':'Set complete'):s.touchup?'Repaint':s.practice?'Practice '+(s.index+1)+'/5':'Round '+(s.index+1)+' / 5'
+ mark('canvas-link',mixing()&&s.phase!=='end')
+ if(mixing()&&s.phase!=='end'){
+   const part=scenes[s.scene].parts[s.index]
+   const link=$('canvas-link')
+   link.innerHTML=artwork(s.scene,painted(s).colors,'mini',result()?s.index:-1)+'<span>'+part+'</span>'
+   link.title='View painting · '+part
+   link.setAttribute('aria-label',link.title)
+ }
+ $('pips').innerHTML=s.list.map((_,i)=>`<i class="${s.phase==='end'?'done':i===s.index?'now':i<s.index?'done':''}"></i>`).join('')
  $('level').innerHTML=icon(daily()?'daily':'level')+(daily()?s.day+' UTC':levels[s.level]+icon('down'))
  button('level').disabled=daily()
  $('level').title=daily()?'Same colors for everyone':memory()?'Choose difficulty or theme':'Choose difficulty'
@@ -208,14 +267,15 @@ function render(){
  mark('stage',s.phase!=='end')
  mark('work',s.phase!=='end')
  if(pip.parentElement!==artist)artist.append(pip)
- if(s.phase==='end'){summary();return}
+ if(s.phase==='end'){$('work').replaceChildren();summary();return}
+ $('finish').replaceChildren()
  $('work').innerHTML=tools()
  $('between').innerHTML=result()?'':icon('arrow')
  board.style.setProperty('--paint',mixing()?paints[s.drops.at(-1)??4][1]:hex(current()))
  update()
- if(lastPhase&&lastPhase!==s.phase){
-   const a=$('work').querySelector('input,#next,#begin,#submit')
-   if(a instanceof HTMLElement&&s.phase!=='study')a.focus({preventScroll:true})
+ if(fromAction||lastPhase&&lastPhase!==s.phase){
+   const a=$('work').querySelector('#next,#begin,#hide,input,[data-paint]:not(:disabled)')||$('undo')
+   if(a instanceof HTMLElement)a.focus({preventScroll:true})
  }
  lastPhase=s.phase
 }
@@ -230,18 +290,27 @@ function paint(i){
  tone(380+i*60,0.09)
  const el=$('sample')
  if(!matchMedia('(prefers-reduced-motion: reduce)').matches){
+   // A brush stroke unfurls across the swatch, then leaves the exact, solid color.
    const spot=document.createElement('i')
    el.append(spot)
-   spot.style.background=c
-   const a=spot.animate([{transform:'scale(.04)',opacity:1},{transform:'scale(1.55)',opacity:0}],{duration:440,easing:'ease-out'})
+   spot.style.background=`radial-gradient(ellipse at 38% 23%,#fff9,transparent 15%),conic-gradient(from 25deg,${c},${hex(current())},${c},${hex(current())},${c})`
+   const a=spot.animate([{transform:'scale(.09) rotate(-70deg)',borderRadius:'68% 32% 35% 65%',opacity:.98},{transform:'scale(.88) rotate(35deg)',borderRadius:'35% 65% 44% 56%',opacity:.73,offset:.46},{transform:'scale(1.6) rotate(100deg)',borderRadius:'65% 35% 40% 60%',opacity:0}],{duration:280,easing:'ease-out'})
    a.onfinish=()=>spot.remove()
-   $('brush').animate([{transform:'rotate(-22deg)'},{transform:'rotate(12deg)'},{transform:'rotate(0deg)'}],{duration:390})
+   const brush=$('brush')
+   brush.getAnimations().forEach(anim=>anim.cancel())
+   brush.animate([{transform:'rotate(-18deg)'},{transform:'rotate(18deg)'},{transform:'rotate(0deg)'}],{duration:360})
  }
 }
 function submit(){
  if(s.phase!=='playing'||(mixing()&&!s.drops.length))return
  const t=item()
+ if(!s.checked){
+   measurePlay('check',dateKey(),track)
+   s.checked=true
+ }
  s.value=score(current(),t.target)
+ if(!s.retried)s.independent[s.index]=!s.used&&s.value===100
+ if(mixing()&&s.value>=(s.scores[s.index]??0))s.strokes[s.index]=s.drops.slice()
  s.phase='result'
  s.scores[s.index]=Math.max(s.value,s.scores[s.index]??0)
  if(mixing()&&s.value>=90)s.saved=record('shade-'+t.id,s.value)!==null
@@ -250,23 +319,68 @@ function submit(){
  track('Color Checked')
  tone(s.value>=90?830:440,.18)
  if(s.value>=90)setTimeout(()=>tone(1100,.23),120)
+ if(s.value===100&&!matchMedia('(prefers-reduced-motion: reduce)').matches){
+   const sparks=document.createElement('div')
+   sparks.className='sparks'
+   sparks.setAttribute('aria-hidden','true')
+   board.append(sparks)
+   for(let j=0;j<14;j++){
+     const leaf=document.createElement('i')
+     leaf.style.background=paints[j%5][1]
+     const angle=(j+1)*Math.PI/15
+     const reach=(j%2?108:79)
+     sparks.appendChild(leaf)
+     leaf.animate([{transform:'translate(0,0)',opacity:1},{transform:`translate(${Math.cos(angle)*reach}px,${-Math.sin(angle)*reach}px) rotate(175deg)`,opacity:1,offset:.57},{transform:`translate(${Math.cos(angle)*reach*1.35}px,32px) rotate(355deg)`,opacity:0}],{duration:820+j*12,easing:'ease-out'})
+   }
+   setTimeout(()=>sparks.remove(),1030)
+ }
  render()
 }
 function summary(){
  const total=average(s.scores)
  const best=record(scoreKey(),total,daily())
- if(!s.completed){track('Game Completed');s.completed=true}
- const low=s.list[s.scores.indexOf(Math.min(...s.scores))]
- const promote=!daily()&&s.level<2&&total>=85
- const challenge=promote?btn('up','level','Try '+levels[s.level+1],'link',true):mixing()&&total<100?btn('practice','mix','Practice '+low.name,'link',true):''
+ if(!s.completed){
+   track('Game Completed')
+   measurePlay('finish',s.day,track)
+   s.completed=true
+ }
  board.dataset.mood=total>=85?'happy':'smile'
- $('finish').innerHTML=`<div class="trophy" id="prize">${icon('star')}</div><h2>${total}% average match</h2>
- <div class="recap">${s.list.map((r,i)=>`<div><i style="background:${hex(r.target)}"></i>${s.scores[i]}%</div>`).join('')}</div>
- <span>${best===null?'Score available this session only':(daily()?'First full run today':'Personal best · '+levels[s.level])+' · '+best+'%'}</span>
- <div class="actions">${btn('share','share','Share score','secondary',true)}${btn('again','reset',daily()?'Practice again':'Play again','primary',true)}</div>
- ${challenge||`<a class="link" href="/color-book/">${icon('book')} Open Color Book</a>`}`
+ const finish=$('finish')
+ finish.innerHTML=recap(s,mode,best)
  $('prize').prepend(pip)
- $('again').focus({preventScroll:true})
+ const primary=finish.querySelector('.primary')
+ if(primary instanceof HTMLElement)primary.focus({preventScroll:true})
+}
+function repaint(i){
+ if(mode!=='mix'||s.phase!=='end'||!s.strokes[i])return
+ s.index=i
+ s.touchup=true
+ s.drops=s.strokes[i].slice()
+ s.prior=s.scores[i]
+ s.value=s.prior
+ s.edited=false
+ s.phase='playing'
+ s.hint=''
+ s.retried=true
+ track('Repaint Started')
+ render()
+ focusGame()
+}
+function save(b,kind,entry){
+ const remove=pinned(kind,entry)
+ if(!collect(kind,entry,remove)){tell('This browser can’t save right now.');return}
+ const id=b.id
+ b.outerHTML=bookmark(kind,entry)
+ $(id).focus({preventScroll:true})
+ tell(remove?'Removed from My studio':'Saved in Color Book · My studio')
+ if(!remove)track(kind==='works'?'Painting Saved':'Mix Saved')
+}
+function showPainting(){
+ const {title,parts}=scenes[s.scene]
+ const streak=daily()?dayHistory(s.day):null
+ const count=s.strokes.filter(Boolean).length
+ const note=streak?`<p>${streak.streak} day${streak.streak===1?'':'s'} in a row · ${streak.prior===null?'No score yesterday':'Yesterday '+streak.prior+'%'}</p>`:''
+ show(title,`<div class="in-progress">${artwork(s.scene,painted(s).colors,'window')}</div><p>${count} of 5 painted. ${parts[s.index]} uses your best mix for this round. Finish all five to compare and save your painting.</p>${note}`)
 }
 function study(){
  s.phase='study'
@@ -283,7 +397,7 @@ function study(){
 }
 function difficulty(){
  interruptStudy()
- show(memory()?'Memory options':'Choose difficulty',`<p>Changing ${memory()?'the theme or ':''}difficulty starts a fresh set of five rounds.</p>${memory()?btn('change-theme','memory','Change theme · '+themes[topic],'secondary',true):''}${levels.map((l,i)=>`<button class="choice" data-level="${i}" aria-pressed="${s.level===i}">${icon(s.level===i?'check':'level')}<span>${l}<small>${mixing()?['Two paint drops','Three to six drops','Subtle blends, up to ten drops'][i]:['Hue only','Hue and saturation','All three sliders'][i]+(memory()?' · '+[6,4,2][i]+' seconds':'')}</small></span></button>`).join('')}`)
+ show(memory()?'Memory options':'Choose difficulty',`<p>Changing ${memory()?'the theme or ':''}difficulty starts a fresh set of five rounds.</p>${memory()?btn('change-theme','memory','Change theme · '+themes[topic],'secondary',true):''}${levels.map((l,i)=>`<button class="choice" data-level="${i}" aria-pressed="${s.level===i}">${icon(s.level===i?'check':'level')}<span>${l}<small>${mixing()?['Simple pairs, then two longer recipes','Three to six drops','Subtle blends, up to ten drops'][i]:['Hue only','Hue and saturation','All three sliders'][i]+(memory()?' · '+[6,4,2][i]+' seconds':'')}</small></span></button>`).join('')}`)
 }
 $('dialog').addEventListener('click',e=>{
  if(!(e.target instanceof Element))return
@@ -296,10 +410,17 @@ $('dialog').addEventListener('click',e=>{
  const b=/** @type {HTMLButtonElement} */ (e.target.closest('[data-level]'))
  if(b){document.querySelector('dialog').close();if(s.level!==+b.dataset.level)create(+b.dataset.level)}
 })
+const repeatedStep=stepGuard()
+board.addEventListener('keydown',e=>{
+ if(!(e.target instanceof Element)||!e.repeat||!['Enter',' '].includes(e.key))return
+ const button=e.target.closest('button')
+ if(button&&advancesGame(button))e.preventDefault()
+})
 board.addEventListener('click',async e=>{
  if(!(e.target instanceof Element))return
  const b=e.target.closest('button')
- if(!b||b.disabled)return
+ if(!b||b.disabled||repeatedStep(b,e))return
+ if(daily()&&s.day!==dateKey()){create();tell('A new Daily set is ready.');return}
  if(b.dataset.paint!==undefined)return paint(+b.dataset.paint)
  if(b.dataset.step){
    const axis=+b.dataset.for
@@ -314,31 +435,59 @@ board.addEventListener('click',async e=>{
    if(active instanceof HTMLElement)active.focus({preventScroll:true})
    return
  }
+ if(b.dataset.repaint!==undefined)return repaint(+b.dataset.repaint)
  switch(b.id){
+  case 'art-progress':case 'canvas-link':showPainting();break
+  case 'compare':{
+    const target=b.getAttribute('aria-pressed')!=='true'
+    b.setAttribute('aria-pressed',String(target))
+    b.setAttribute('aria-label',target?'Show my painting':'Show target painting')
+    b.title=b.getAttribute('aria-label')
+    b.querySelector('span').textContent=target?'Mine':'Target'
+    $('landscape').innerHTML=preview(s,target)
+    $('canvas-mode').textContent=target?'Target painting':'Your painting'
+    for(const id of ['keep-art','download']){
+      button(id).disabled=target
+      button(id).title=target?'Switch to Mine to save your painting':button(id).getAttribute('aria-label')
+    }
+    break
+  }
+  case 'keep-mix':save(b,'colors',{drops:[...s.drops].sort()});break
+  case 'keep-art':save(b,'works',painted(s));break
+  case 'download':
+    try{await exportArt(painted(s));track('Painting Downloaded')}catch{tell('This browser could not create a PNG.')}
+    break
+  case 'improve':repaint(s.scores.indexOf(Math.min(...s.scores)));break
   case 'level':difficulty();break
   case 'submit':submit();break
   case 'begin':study();break
   case 'hide':s.phase='playing';render();break
   case 'reset':s.hint='';s.edited=false;s.drops=[];s.values=mixing()?[]:initial(item(),s.level);render();break
-  case 'undo':s.drops.pop();s.hint='';s.edited=!!s.drops.length;board.style.setProperty('--paint',paints[s.drops.at(-1)??4][1]);update();break
-  case 'hint':s.hint=advice();bubble();break
+  case 'undo':
+    s.drops.pop()
+    s.hint=''
+    s.edited=s.drops.length>1||s.drops[0]!==item().drops[0]
+    $('brush').getAnimations().forEach(anim=>anim.cancel())
+    board.style.setProperty('--paint',paints[s.drops.at(-1)??4][1])
+    update()
+    break
+  case 'hint':hint();break
   case 'retry':
     s.retried=true;s.prior=s.value;s.edited=false;s.hint=''
     if(memory()){s.values=initial(item(),s.level);study()}
     else{s.phase='playing';render()}
     break
   case 'next':
-    if(s.index===4){s.phase='end';render()}else{s.index++;startRound()}
+    if(s.index===4||s.touchup){s.touchup=false;s.index=4;s.phase='end';render();focusGame()}else{s.index++;startRound()}
     break
-  case 'again':create(s.level);break
-  case 'up':create(s.level+1);break
-  case 'practice':{
-    const target=s.list[s.scores.indexOf(Math.min(...s.scores))]
-    history.replaceState(null,'','#shade-'+target.id)
-    route()
+  case 'again':create(s.level);focusGame();break
+  case 'up':create(s.level+1);focusGame();break
+  case 'share':{
+    const key=mode==='mix'&&s.ids?'mix-'+s.level+'-'+s.ids.join('-')+'-s'+s.scene:mode
+    const tag=daily()?(s.practice?'Daily practice · ':'Daily · ')+s.day+' UTC':mode+' / '+(memory()?themes[topic]+' / ':'')+levels[s.level]
+    await share(`I scored ${average(s.scores)}% in Color Matching Game · ${tag} · ${s.scores.join(' · ')}. ${mode==='mix'?'Try these five colors!':'Try it!'}`,key)
     break
   }
-  case 'share':await share(`I scored ${average(s.scores)}% in Color Matching Game · ${daily()?s.day+' UTC':mode+' / '+(memory()?themes[topic]+' / ':'')+levels[s.level]} · ${s.scores.join(' · ')}. Try it!`,mode);break
  }
 })
 board.addEventListener('input',e=>{
@@ -371,6 +520,16 @@ document.addEventListener('click',e=>{
    if(modes.includes(a.hash.slice(1)))focusGame()
    else if(a.hash==='#shade-0'){e.preventDefault();route()}
  }
+})
+// 只吸附正在玩的游戏。横屏内跨断点缩放时导航高度也会变化。
+let wasLandscape=landscape.matches
+window.addEventListener('resize',()=>{
+ const rotated=wasLandscape!==landscape.matches
+ wasLandscape=landscape.matches
+ if((!rotated&&!wasLandscape&&s?.phase!=='end')||$('dialog').hasAttribute('open'))return
+ const rect=board.getBoundingClientRect()
+ if(rect.top>=innerHeight||rect.bottom<innerHeight/2)return
+ if(rotated||Math.abs(rect.top-3)<64||scrollY===0)focusGame()
 })
 window.addEventListener('hashchange',route)
 route()
