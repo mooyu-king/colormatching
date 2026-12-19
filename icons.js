@@ -1,4 +1,11 @@
 const paths={
+ car:'M3 16v-5l2-1 2-6h10l2 6 2 1v5H3ZM5 10h14M6 13h2m8 0h2M5 16v3h2v-3m10 0v3h2v-3',
+ rank:'M7 3h10v5a5 5 0 0 1-10 0ZM7 5H3q0 7 6 7m8-7h4q0 7-6 7m-3 1v6m-5 2h10',
+ games:'M3 3h7v7H3ZM14 3h7v7h-7ZM3 14h7v7H3ZM14 14h7v7h-7Z',
+ duel:'M3 3l4 1 12 13-2 2L4 7Zm11 17 6-6m-3 3 4 4M14 8l4-4 3-1-1 4-4 4M9 14l-6 7m1-7 6 6',
+ rotate:'M3 12a9 9 0 1 0 3-7L3 8M3 3v5h5',
+ expand:'M4 9V4h5m6 0h5v5m0 6v5h-5m-6 0H4v-5',
+ pause:'M8 4v16M16 4v16',
  art:'M3 4h18v16H3ZM3 16l5-6 5 5 3-3 5 5M15 8h.1',
  heart:'M12 21 4 13C-2 6 7 0 12 7c5-7 14-1 8 6Z',
  save:'M12 3v12m-5-4 5 5 5-5M4 16v4h16v-4',

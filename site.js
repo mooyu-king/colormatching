@@ -1,6 +1,7 @@
-import {enableGallery} from './gallery.js?v=78016d6ce5'
-import {btn,icon} from './icons.js?v=78016d6ce5'
-import {recipes,blend,hex,readRecord} from './engine.js?v=78016d6ce5'
+import {mountLeague} from './league.js?v=68ffa71d99'
+import {enableGallery} from './gallery.js?v=68ffa71d99'
+import {btn,icon} from './icons.js?v=68ffa71d99'
+import {recipes,blend,hex,readRecord} from './engine.js?v=68ffa71d99'
 const $=id=>document.getElementById(id)
 const dlg=/** @type {HTMLDialogElement} */ ($('dialog'))
 const root='https://colormatching.games/'
@@ -12,7 +13,10 @@ export function track(name){
 export function show(title,html){
  $('dialog-title').textContent=title
  $('dialog-body').innerHTML=html
- if(!dlg.open)dlg.showModal()
+ if(!dlg.open){
+  dlg.dispatchEvent(new Event('opening'))
+  dlg.showModal()
+ }
 }
 let dismissNotice
 export function tell(msg){
@@ -59,7 +63,7 @@ $('sound').onclick=()=>{
  tone(560,.13)
 }
 volume()
-async function copy(t){
+export async function copy(t){
  try{await navigator.clipboard.writeText(t);return true}
  catch{
   show('Copy manually','<p>Use your device’s copy command on the selected text.</p><textarea id="manual" readonly aria-label="Text to copy"></textarea>')
@@ -68,13 +72,17 @@ async function copy(t){
   return false
  }
 }
-export async function share(text,key){
- const url=root+'#'+key
- if(navigator.share){
-  try{await navigator.share({title:'Color Matching Game',text,url});return}
-  catch(e){if(e.name==='AbortError')return}
+export async function share(text,key,art=false){
+ const url=location.origin+'/#'+key
+ show(art?'Share painting':'Challenge a friend',`<p class="challenge-text"></p><input id="duel-url" aria-label="Challenge link" readonly><div class="pair">${btn('copy-challenge','copy','Copy link','primary',true)}${typeof navigator.share==='function'?btn('send-challenge','share','Share','secondary',true):''}</div><p>${art?'The link includes your picture and its five colors. Anyone with the link can open or save it.':'Open this link to play the same five colors. Results compare by target, even if you paint in a different order.'}</p>`)
+ dlg.querySelector('.challenge-text').textContent=text
+ const field=/** @type {HTMLInputElement} */ ($('duel-url'))
+ field.value=url
+ field.onclick=()=>field.select()
+ $('copy-challenge').onclick=async()=>{if(await copy(url))$('copy-challenge').querySelector('span').textContent='Copied'}
+ if($('send-challenge'))$('send-challenge').onclick=async()=>{
+  try{await navigator.share({title:'Color Matching Game',text,url})}catch(e){if(e.name!=='AbortError')field.select()}
  }
- if(await copy(text+' '+url))tell('Score and link copied')
 }
 function help(){
  track('PWA Install Help')
@@ -105,22 +113,52 @@ if(installed){
  try{if(!sessionStorage.getItem('pip-session')){sessionStorage.setItem('pip-session','1');track('PWA Session')}}catch{}
 }
 if('serviceWorker' in navigator)navigator.serviceWorker.register('/sw.js').catch(()=>track('PWA Service Worker Error'))
+mountLeague(show,copy,track)
+dlg.addEventListener('click',event=>{
+ if(event.target instanceof Element&&event.target.closest('a[href]'))dlg.close()
+})
+const menu=$('play-more')
+document.addEventListener('click',e=>{
+ if(e.target instanceof Element&&!e.target.closest('#play-more summary'))menu?.removeAttribute('open')
+})
+document.addEventListener('keydown',e=>{
+ if(e.key==='Escape'&&menu?.hasAttribute('open')){menu.removeAttribute('open');menu.querySelector('summary').focus()}
+})
+const ticker=$('ticker')
+if(ticker)$('pause-news').setAttribute('aria-pressed','false')
+if(ticker)$('pause-news').onclick=()=>{
+ const paused=ticker.classList.toggle('paused')
+ const action=paused?'Play updates':'Pause updates'
+ $('pause-news').setAttribute('aria-pressed',String(paused))
+ $('pause-news').setAttribute('aria-label',action)
+ $('pause-news').title=action
+ $('pause-news').innerHTML=icon(paused?'play':'pause')
+}
 if($('library')){
  enableGallery(show,track)
+ const base=/** @type {HTMLSelectElement} */($('base-paint'))
  const refresh=()=>{
-  let count=0
+  const only=$('filter').getAttribute('aria-pressed')==='true'
+  let count=0,visible=0
   for(const r of recipes){
    const n=readRecord('shade-'+r.id)
    const earned=n!==null&&n>=90
    if(earned)count++
    const a=$('card'+r.id)
    a.classList.toggle('earned',earned)
+   a.hidden=(only&&!earned)||(base.value!==''&&!r.drops.includes(Number(base.value)))
+   if(!a.hidden)visible++
    a.querySelector('span').textContent=earned?n+'% · '+hex(blend(r.drops)):'Practice'
   }
   $('earned').textContent=count+' / '+recipes.length+' collected'
-  $('library').classList.toggle('only',$('filter').getAttribute('aria-pressed')==='true')
-  $('empty').hidden=count>0||!$('library').classList.contains('only')
+  for(const section of $('library').querySelectorAll('section')){
+   section.hidden=!section.querySelector('a:not([hidden])')
+  }
+  $('recipe-count').textContent=visible+(visible===1?' shade':' shades')
+  $('empty').textContent=count?'No collected shades use this paint. Choose Any paint or turn off Collected only.':'No collected colors yet. Turn off Collected only to practice a shade.'
+  $('empty').hidden=visible>0
  }
+ base.onchange=()=>{refresh();track('Recipe Filter Used')}
  $('recipes').onclick=()=>{
    const visible=$('library').classList.toggle('with-recipes')
    $('recipes').setAttribute('aria-pressed',String(visible))

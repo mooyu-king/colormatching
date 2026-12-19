@@ -1,4 +1,5 @@
-import {readRecord, validHand} from './engine.js?v=78016d6ce5'
+import {scenes} from './postcard.js?v=68ffa71d99'
+import {readRecord, validHand} from './engine.js?v=68ffa71d99'
 
 export function load(key,fallback=null){
  try{return JSON.parse(localStorage.getItem('pip-'+key)??'null')??fallback}catch{return fallback}
@@ -15,7 +16,7 @@ export function remember(level,list){
 }
 export const validDrops=a=>Array.isArray(a)&&a.length>0&&a.length<=12&&a.every(i=>Number.isInteger(i)&&i>=0&&i<6)
 const color=c=>typeof c==='string'&&/^#[0-9A-F]{6}$/.test(c)
-export const validArt=a=>a&&[0,1].includes(a.scene)&&Array.isArray(a.colors)&&a.colors.length===5&&a.colors.every(color)
+export const validArt=a=>a&&Number.isInteger(a.scene)&&!!scenes[a.scene]&&Array.isArray(a.colors)&&a.colors.length===5&&a.colors.every(color)
 const validMix=a=>a&&validDrops(a.drops)
 export function saved(kind){
  const items=load(kind,[])
@@ -23,6 +24,26 @@ export function saved(kind){
 }
 export function pinned(kind,item){
  return saved(kind).some(old=>JSON.stringify(old)===JSON.stringify(item))
+}
+// Recents are separate from the player's permanent, hearted collection.
+export function paintShelf(){
+ const seen=new Set()
+ const recent=load('recent-mixes',[])
+ return [...saved('colors').map(c=>({drops:c.drops,favorite:true})),
+   ...(Array.isArray(recent)?recent.slice(0,12):[]).filter(validDrops).map(drops=>({drops,favorite:false}))]
+   .filter(({drops})=>{
+     const key=drops.slice().sort().join('')
+     if(seen.has(key))return false
+     seen.add(key)
+     return true
+   })
+}
+export function rememberMix(drops){
+ if(!validDrops(drops))return
+ const key=drops.slice().sort().join('')
+ const old=load('recent-mixes',[])
+ const rest=Array.isArray(old)?old.filter(d=>validDrops(d)&&d.slice().sort().join('')!==key):[]
+ return write('recent-mixes',[drops,...rest].slice(0,12))
 }
 export function collect(kind,item,remove=false){
  const list=saved(kind).filter(old=>JSON.stringify(old)!==JSON.stringify(item))

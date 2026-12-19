@@ -1,0 +1,15 @@
+Color Matching – vehicle model credits
+
+bugatti-chiron.glb
+Free Bugatti Chiron by ALIEEEN, via the lightweight adaptation by freaxnx01.
+Our version decompresses the mesh to GLB, retains the two-tone panels and adjusts the clear coat, rims, glass and grille at runtime.
+Original https://sketchfab.com/3d-models/free-bugatti-chiron-374890e62c5a44e9a739ca638b6e0a18
+Adaptation https://github.com/freaxnx01/game-rhyflitzer/blob/main/assets/hyper.LICENSE.md
+License CC BY 4.0 https://creativecommons.org/licenses/by/4.0/
+
+mercedes-g-class.glb
+Mercedes Benz G-class W263 by Lexyc16, via the lightweight adaptation by WareTrack.
+Our version separates the paint, chrome and glass and adds round headlamp details at runtime.
+Original https://sketchfab.com/3d-models/mercedes-benz-g-class-w263-1a2a52b16cad4e618af347461817895c
+Adaptation https://github.com/corund207/waretrack/blob/HEAD/assets/models/CREDITS.md
+License CC BY 4.0 https://creativecommons.org/licenses/by/4.0/

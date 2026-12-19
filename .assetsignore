@@ -11,3 +11,5 @@ AGENTS*
 PROJECT_NOTES*
 *.log
 .assetsignore
+_server
+_server/**

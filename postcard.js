@@ -1,7 +1,8 @@
 // Original five-layer landscapes. Layer colors are the player's actual mixes.
+import {storyArt,storyScenes} from './characters.js?v=68ffa71d99'
 export const scenes=[
  {title:'Sunset Cove',parts:['Sky','Sun','Cliffs','Sea','Sail']},
- {title:'Balloon Valley',parts:['Sky','Moon','Peaks','Meadow','Balloon']}
+ {title:'Balloon Valley',parts:['Sky','Moon','Peaks','Meadow','Balloon']},...storyScenes
 ]
 const blank=['#e7e6f3','#fffcfa','#c6c7df','#dbdcec','#b2b3ce']
 const cat=`<path d="M-17 3Q-21-4-17-18L-7-12Q0-15 7-12L17-18Q21-6 17 3C16 19-15 19-17 3Z" fill="#fffaf1" stroke="#463454" stroke-width="2"/>
@@ -41,6 +42,7 @@ const sea=`<g stroke="#fff9e1" stroke-linecap="round" fill="none">
  <path d="M210 262h40m-192 16h27m317-10h46m78 14h36M46 326h32m180 28h44m30 7h77m108-7h39m-77 22h78" stroke-width="3" opacity=".65"/></g>
  <path d="M0 346q53-17 134 22t148 32H0ZM640 337q-57 44-167 63h167Z" fill="#182150" opacity=".32"/>`
 export function artwork(scene,colors,prefix='art',active=-1){
+ if(scene>=2)return storyArt(scene,colors,prefix,active)
  const [sky,sun,rock,base,accent]=blank.map((v,i)=>colors[i]||v)
  const rays=Array.from({length:15},(_,i)=>`<circle cx="${(i*197+18)%615}" cy="${(i*73+15)%160}" r="${1+i%3}" fill="#fff7d3" opacity=".72"/>`).join('')
  const trees=Array.from({length:14},(_,i)=>{

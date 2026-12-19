@@ -1,7 +1,7 @@
-import {collect, saved} from './collection.js?v=78016d6ce5'
-import {paints,hex,blend} from './engine.js?v=78016d6ce5'
-import {artwork,scenes,exportArt} from './postcard.js?v=78016d6ce5'
-import {icon,btn} from './icons.js?v=78016d6ce5'
+import {collect, saved} from './collection.js?v=68ffa71d99'
+import {paints,hex,blend} from './engine.js?v=68ffa71d99'
+import {artwork,scenes,exportArt} from './postcard.js?v=68ffa71d99'
+import {icon,btn} from './icons.js?v=68ffa71d99'
 
 export function enableGallery(show,track){
  const launch=document.getElementById('view-saved')
@@ -10,12 +10,13 @@ export function enableGallery(show,track){
  const artEntry=(item,i)=>`<section class="portfolio">
   ${artwork(item.scene,item.colors,'saved'+i)}
   <strong>${scenes[item.scene].title}</strong>
+  <div class="paint-row">${item.colors.map(c=>'<a title="Paint a car with '+c+'" aria-label="Paint a car with '+c+'" href="/paint-swirl-car/#coat-'+c.slice(1)+'" style="background:'+c+'">'+icon('car')+'</a>').join('')}</div>
   <div class="actions"><button class="secondary" data-export="${i}">${icon('save')} PNG</button>
    <button class="secondary" data-remove="${i}">Remove</button></div></section>`
  const colorEntry=(item,i)=>{
    const mix=hex(blend(item.drops))
    const formula=paints.map(([name],j)=>{const n=item.drops.filter(v=>v===j).length;return n?name+' × '+n:''}).filter(Boolean).join(' · ')
-   return `<div class="pigment"><i style="background:${mix}"></i><span><b>${mix}</b><small>${formula}</small></span><button class="tool" aria-label="Remove ${mix}" data-remove="${i}">${icon('close')}</button></div>`
+   return `<div class="pigment"><i style="background:${mix}"></i><span><b>${mix}</b><small>${formula}</small></span><a class="link" title="Paint a car" aria-label="Paint a car with ${mix}" href="/paint-swirl-car/#coat-${mix.slice(1)}">${icon('car')}</a><button class="tool" aria-label="Remove ${mix}" data-remove="${i}">${icon('close')}</button></div>`
  }
  let type,items
  function draw(kind){
